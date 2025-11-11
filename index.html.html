@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Missão Pontuação</title>
+<style>
+  body {
+    background: linear-gradient(to bottom right, #d3aefc, #f9d8ff);
+    font-family: 'Comic Sans MS', sans-serif;
+    text-align: center;
+    margin: 0;
+    padding: 0;
+    overflow-x: hidden;
+  }
+
+  h1 {
+    color: #5a1fa0;
+    margin-top: 20px;
+    text-shadow: 2px 2px #fff;
+  }
+
+  #game-container {
+    background: #ffffffd9;
+    border-radius: 20px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+    display: inline-block;
+    margin-top: 20px;
+    padding: 20px;
+    width: 90%;
+    max-width: 500px;
+  }
+
+  button {
+    background-color: #b474ff;
+    color: white;
+    border: none;
+    border-radius: 12px;
+    padding: 10px 20px;
+    margin: 10px;
+    cursor: pointer;
+    font-size: 16px;
+    transition: transform 0.2s;
+  }
+
+  button:hover { transform: scale(1.05); }
+
+  .bubble {
+    background: #fff5fd;
+    border-radius: 20px;
+    padding: 10px;
+    margin: 10px;
+    display: inline-block;
+    max-width: 80%;
+    position: relative;
+    box-shadow: 0px 3px 8px rgba(0,0,0,0.1);
+  }
+
+  .bubble::after {
+    content: "";
+    position: absolute;
+    border: 10px solid transparent;
+  }
+
+  .professor {
+    width: 120px;
+    animation: float 3s infinite;
+  }
+
+  @keyframes float {
+    0%,100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+  }
+
+  #score {
+    color: #5a1fa0;
+    font-weight: bold;
+    font-size: 18px;
+  }
+
+  #final {
+    display: none;
+    color: #4a1f73;
+    font-size: 22px;
+  }
+
+  #hint-box {
+    display: none;
+    background: #e8d5ff;
+    border-radius: 10px;
+    padding: 10px;
+    margin: 10px;
+  }
+
+  audio { display: none; }
+
+</style>
+</head>
+<body>
+
+<h1>🎯 Missão Pontuação 🎯</h1>
+
+<audio id="bg-music" src="https://cdn.pixabay.com/audio/2023/03/14/audio_2a9a725fa1.mp3" loop></audio>
+<audio id="correct-sound" src="https://cdn.pixabay.com/audio/2022/03/10/audio_43e51a7a62.mp3"></audio>
+<audio id="wrong-sound" src="https://cdn.pixabay.com/audio/2022/03/10/audio_1b3e8a69a3.mp3"></audio>
+<audio id="pop-sound" src="https://cdn.pixabay.com/audio/2022/03/10/audio_68b4504cf4.mp3"></audio>
+
+<button onclick="startMusic()">🎵 Ligar Música</button>
+
+<div id="game-container">
+  <img class="professor" src="https://cdn-icons-png.flaticon.com/512/4140/4140048.png" alt="Professor">
+  <div id="professor-bubble" class="bubble"></div>
+
+  <div id="options"></div>
+
+  <button id="hint-btn" onclick="showHint()">❓ Dica</button>
+  <div id="hint-box"></div>
+  <p id="score">Pontuação: 0</p>
+</div>
+
+<div id="final">
+  <h2>🎉 Missão Concluída! 🎉</h2>
+  <p id="final-message"></p>
+  <button onclick="restartGame()">🔁 Jogar Novamente</button>
+</div>
+
+<script>
+const questionsBase = [
+  {
+    q: "Qual pontuação separa orações independentes relacionadas entre si?",
+    options: ["Ponto final", "Vírgula", "Ponto e vírgula"],
+    correct: 2,
+    hint: "O ponto e vírgula (;) separa orações com ideias próximas, evitando vírgulas em excesso.",
+    explanation: "Usamos ponto e vírgula (;) entre orações autônomas, mas relacionadas. Exemplo: Estudei muito; passei na prova."
+  },
+  {
+    q: "Qual sinal é usado para indicar falas de personagens?",
+    options: ["Aspas", "Travessão", "Parênteses"],
+    correct: 1,
+    hint: "O travessão (—) é usado no início de falas ou para interrupções no discurso.",
+    explanation: "O travessão marca falas diretas: — Olá! — disse Maria."
+  },
+  {
+    q: "Qual pontuação pode substituir o ponto em enumerações longas?",
+    options: ["Dois-pontos", "Ponto e vírgula", "Reticências"],
+    correct: 1,
+    hint: "O ponto e vírgula ajuda a organizar listas ou enumerações com vírgulas internas.",
+    explanation: "Use ponto e vírgula (;) para listas complexas. Exemplo: Levei frutas: maçãs, bananas; legumes: cenouras, batatas."
+  },
+  {
+    q: "Quando usamos travessão no meio de uma frase?",
+    options: ["Para separar uma explicação", "Para indicar dúvida", "Para encerrar uma citação"],
+    correct: 0,
+    hint: "O travessão pode isolar comentários ou explicações no meio da frase.",
+    explanation: "Exemplo: João — meu vizinho — chegou cedo."
+  },
+  {
+    q: "O ponto e vírgula deve ser usado para unir:",
+    options: ["Frases de assuntos distintos", "Frases independentes, mas ligadas", "Frases com pausas curtas"],
+    correct: 1,
+    hint: "Ele liga frases com relação lógica, sem usar conectivo.",
+    explanation: "Exemplo: Fui à escola; esqueci o caderno."
+  }
+];
+
+let questions = [];
+let current = 0;
+let score = 0;
+let correctCount = 0;
+let wrongCount = 0;
+
+function shuffle(array) {
+  return array.sort(() => Math.random() - 0.5);
+}
+
+function startMusic() {
+  document.getElementById("bg-music").play();
+}
+
+function speak(character, text) {
+  const bubble = document.getElementById(character + "-bubble");
+  const pop = document.getElementById("pop-sound");
+  pop.play();
+  bubble.innerText = text;
+}
+
+function showQuestion() {
+  if (current >= questions.length) {
+    endGame();
+    return;
+  }
+
+  const q = questions[current];
+  speak("professor", "Presta atenção! Próxima pergunta:");
+  setTimeout(() => {
+    speak("professor", q.q);
+  }, 1000);
+
+  const optsDiv = document.getElementById("options");
+  optsDiv.innerHTML = "";
+  q.options.forEach((opt, i) => {
+    const btn = document.createElement("button");
+    btn.innerText = opt;
+    btn.onclick = () => checkAnswer(i);
+    optsDiv.appendChild(btn);
+  });
+
+  document.getElementById("hint-box").style.display = "none";
+}
+
+function checkAnswer(selected) {
+  const q = questions[current];
+  const correctSound = document.getElementById("correct-sound");
+  const wrongSound = document.getElementById("wrong-sound");
+
+  if (selected === q.correct) {
+    score += 3;
+    correctCount++;
+    correctSound.play();
+    speak("professor", "Muito bem! Acertou!");
+  } else {
+    score -= 1;
+    wrongCount++;
+    wrongSound.play();
+    speak("professor", "Ops! " + q.explanation);
+  }
+
+  document.getElementById("score").innerText = "Pontuação: " + score;
+
+  current++;
+  setTimeout(showQuestion, 2500);
+}
+
+function showHint() {
+  const q = questions[current];
+  score -= 2;
+  document.getElementById("hint-box").innerText = "💡 " + q.hint;
+  document.getElementById("hint-box").style.display = "block";
+  document.getElementById("score").innerText = "Pontuação: " + score;
+}
+
+function endGame() {
+  document.getElementById("game-container").style.display = "none";
+  const final = document.getElementById("final");
+  final.style.display = "block";
+
+  const message = `
+    Acertos: ${correctCount} ✅<br>
+    Erros: ${wrongCount} ❌<br>
+    Pontuação final: ${score} 💯
+  `;
+  document.getElementById("final-message").innerHTML = message;
+
+  if (score > 10) {
+    speak("professor", "Excelente! Você domina a pontuação!");
+  } else {
+    speak("professor", "Continue praticando! Você vai melhorar!");
+  }
+}
+
+function restartGame() {
+  questions = shuffle([...questionsBase]);
+  current = 0;
+  score = 0;
+  correctCount = 0;
+  wrongCount = 0;
+  document.getElementById("game-container").style.display = "block";
+  document.getElementById("final").style.display = "none";
+  document.getElementById("score").innerText = "Pontuação: 0";
+  showQuestion();
+}
+
+questions = shuffle([...questionsBase]);
+showQuestion();
+</script>
+</body>
+</html>
